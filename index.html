@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Калькулятор шагов фокуса</title>
+<style>
+  /* ── Light theme (default) ── White / black / red ── */
+  :root{
+    color-scheme: light;
+    --paper:      #ffffff;
+    --panel:      #ffffff;
+    --field:      #f5f4f2;
+    --line:       rgba(17,17,17,.10);
+    --line-2:     rgba(17,17,17,.20);
+    --rule:       #0c0c0c;          /* heavy hairlines */
+    --ink:        #0c0c0c;
+    --ink-dim:    #5b5b58;
+    --steel:      #9b9b96;
+    --red:        #e0241b;
+    --red-soft:   rgba(224,36,27,.09);
+    --min:        #0c0c0c;
+    --inf:        #e0241b;
+
+    --sans: "Helvetica Neue", Helvetica, Arial, "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+
+  /* ── Dark theme ── */
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --paper:      #0c0c0d;
+    --panel:      #0c0c0d;
+    --field:      #19191b;
+    --line:       rgba(242,240,234,.12);
+    --line-2:     rgba(242,240,234,.24);
+    --rule:       #f2f0ea;
+    --ink:        #f2f0ea;
+    --ink-dim:    #a3a39b;
+    --steel:      #6e6e68;
+    --red:        #f5392e;
+    --red-soft:   rgba(245,57,46,.16);
+    --min:        #f2f0ea;
+    --inf:        #f5392e;
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; }
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+    min-height:100dvh;
+    line-height:1.4;
+    transition:background .25s, color .25s;
+  }
+
+  .wrap{ max-width:1080px; margin:0 auto; padding:clamp(16px,3vw,34px); }
+
+  /* ── Header ────────────────────────────────── */
+  header{
+    display:flex; align-items:flex-end; justify-content:space-between;
+    gap:16px; flex-wrap:wrap;
+    padding-bottom:16px; border-bottom:1.5px solid var(--rule);
+  }
+  .brand .eyebrow{
+    font-size:11px; letter-spacing:.34em; text-transform:uppercase;
+    color:var(--steel); margin:0 0 6px;
+  }
+  .brand h1{ margin:0; font-size:clamp(22px,3.4vw,30px); font-weight:600; letter-spacing:.01em; }
+  .brand h1 b{ color:var(--red); font-weight:600; }
+
+  .controls{ display:flex; align-items:center; gap:12px; }
+
+  /* theme tumbler */
+  .theme-switch{
+    appearance:none; border:0; background:transparent; cursor:pointer; padding:0;
+    border-radius:999px;
+  }
+  .theme-switch:focus-visible{ outline:2px solid var(--red); outline-offset:3px; }
+  .ts-track{
+    position:relative; display:flex; align-items:center; justify-content:space-between;
+    width:62px; height:30px; padding:0 8px; border-radius:999px;
+    border:1px solid var(--line-2); background:var(--field);
+    transition:background .25s, border-color .25s;
+  }
+  .ts-ico{ font-size:13px; line-height:1; color:var(--steel); transition:color .25s; z-index:1; }
+  :root:not([data-theme="dark"]) .ts-sun{ color:var(--ink); }
+  :root[data-theme="dark"] .ts-moon{ color:var(--ink); }
+  .ts-knob{
+    position:absolute; top:50%; left:3px; width:24px; height:24px;
+    transform:translateY(-50%); border-radius:50%;
+    background:var(--ink);
+    transition:left .22s cubic-bezier(.4,.1,.2,1), background .25s;
+  }
+  :root[data-theme="dark"] .ts-knob{ left:35px; }
+
+  /* unit toggle */
+  .seg{
+    display:inline-flex; border:1px solid var(--line-2); border-radius:999px;
+    padding:3px; gap:2px; background:var(--paper);
+  }
+  .seg button{
+    appearance:none; border:0; background:transparent; cursor:pointer;
+    color:var(--ink-dim); font-family:var(--mono); font-size:13px;
+    padding:6px 14px; border-radius:999px; letter-spacing:.08em;
+    transition:background .18s, color .18s;
+  }
+  .seg button[aria-pressed="true"]{ background:var(--ink); color:var(--paper); font-weight:600; }
+  .seg button:focus-visible{ outline:2px solid var(--red); outline-offset:2px; }
+
+  /* ── Main grid ─────────────────────────────── */
+  main{ display:grid; grid-template-columns:1fr 1.15fr; gap:clamp(18px,2.6vw,32px); margin-top:26px; }
+  @media (max-width:760px){ main{ grid-template-columns:1fr; } }
+
+  .panel-label{
+    font-size:11px; letter-spacing:.28em; text-transform:uppercase;
+    color:var(--steel); margin:0 0 14px; display:flex; align-items:center; gap:10px;
+  }
+  .panel-label::after{ content:""; flex:1; height:1px; background:var(--line); }
+
+  /* ── Inputs ────────────────────────────────── */
+  .field-row{ margin-bottom:18px; }
+  .field-row > label{ display:block; font-size:13px; color:var(--ink-dim); margin-bottom:7px; letter-spacing:.02em; }
+  .field-row .hint{ color:var(--steel); }
+  .num{
+    display:flex; align-items:baseline; gap:8px;
+    background:var(--field); border:1px solid var(--line-2); border-radius:10px;
+    padding:12px 14px; transition:border-color .18s, background .25s;
+  }
+  .num:focus-within{ border-color:var(--red); }
+  .num input{
+    flex:1; width:100%; background:transparent; border:0; color:var(--ink);
+    font-family:var(--mono); font-size:22px; letter-spacing:.01em; outline:none;
+    -moz-appearance:textfield;
+  }
+  .num input::-webkit-outer-spin-button,
+  .num input::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+  .num .unit{ font-family:var(--mono); font-size:14px; color:var(--red); min-width:18px; }
+
+  .steps-head{ display:flex; align-items:baseline; justify-content:space-between; }
+  .steps-val{ font-family:var(--mono); font-size:22px; color:var(--ink); }
+  input[type=range]{
+    -webkit-appearance:none; appearance:none; width:100%; height:34px; margin-top:6px;
+    background:transparent; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track{ height:2px; background:var(--line-2); border-radius:2px; }
+  input[type=range]::-moz-range-track{ height:2px; background:var(--line-2); border-radius:2px; }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:18px; height:18px; margin-top:-8px; border-radius:50%;
+    background:var(--red); border:3px solid var(--paper); box-shadow:0 0 0 1px var(--red);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:18px; height:18px; border-radius:50%; background:var(--red);
+    border:3px solid var(--paper); box-shadow:0 0 0 1px var(--red);
+  }
+  input[type=range]:focus-visible{ outline:none; }
+  input[type=range]:focus-visible::-webkit-slider-thumb{ box-shadow:0 0 0 1px var(--red),0 0 0 4px var(--red-soft); }
+
+  .ticks-mini{ display:flex; justify-content:space-between; font-family:var(--mono); font-size:11px; color:var(--steel); margin-top:-2px; }
+
+  /* ── Dial ──────────────────────────────────── */
+  .dial-card{ position:relative; }
+  .dial-wrap{
+    position:relative; background:var(--field);
+    border:1px solid var(--line-2); border-radius:16px; padding:6px 6px 0;
+    overflow:hidden; transition:background .25s, border-color .25s;
+  }
+  svg.dial{ display:block; width:100%; height:auto; }
+  .readout{ position:absolute; left:0; right:0; top:46%; transform:translateY(-50%); text-align:center; pointer-events:none; }
+  .readout .r-step{ font-size:11px; letter-spacing:.3em; text-transform:uppercase; color:var(--steel); }
+  .readout .r-dist{ font-family:var(--mono); font-size:clamp(34px,6vw,46px); color:var(--ink); line-height:1; margin:4px 0 2px; }
+  .readout .r-dist b{ color:var(--red); }
+  .readout .r-unit{ font-family:var(--mono); font-size:14px; color:var(--red); }
+  .readout .r-pct{ font-family:var(--mono); font-size:12px; color:var(--ink-dim); margin-top:6px; }
+
+  .tick{ stroke:var(--ink-dim); stroke-width:1.4; transition:stroke .15s; }
+  .tick.is-min{ stroke:var(--min); }
+  .tick.is-inf{ stroke:var(--inf); }
+  .tick.active{ stroke:var(--red); stroke-width:2.4; }
+  .tick-label{ font-family:var(--mono); font-size:10px; fill:var(--ink-dim); transition:fill .15s; }
+  .tick-label.active{ fill:var(--red); }
+  .tick-label.is-edge{ fill:var(--ink); }
+  .arc-base{ fill:none; stroke:var(--line-2); stroke-width:1.5; }
+
+  /* ── Table ─────────────────────────────────── */
+  .table-card{ grid-column:1 / -1; margin-top:6px; }
+  table{ width:100%; border-collapse:collapse; font-family:var(--mono); }
+  thead th{
+    text-align:left; font-family:var(--sans); font-weight:600;
+    font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--steel);
+    padding:0 12px 12px; border-bottom:1.5px solid var(--rule);
+  }
+  thead th.num-col, tbody td.num-col{ text-align:right; }
+  tbody td{ padding:11px 12px; border-bottom:1px solid var(--line); font-size:15px; }
+  tbody tr{ transition:background .12s; cursor:default; }
+  tbody tr:hover, tbody tr.active{ background:var(--red-soft); }
+  td.idx{ color:var(--steel); width:48px; }
+  td.dist{ color:var(--ink); }
+  .tag{ color:var(--red); letter-spacing:.06em; }
+  .tag.min{ color:var(--min); }
+  tbody tr.active td.idx, tbody tr:hover td.idx{ color:var(--red); }
+
+  footer{ margin-top:30px; padding-top:16px; border-top:1px solid var(--line);
+    display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;
+    font-size:11px; letter-spacing:.04em; color:var(--steel); }
+  footer .mono{ font-family:var(--mono); }
+
+  @media (prefers-reduced-motion:reduce){ *{ transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <p class="eyebrow">Lens · Focus marks</p>
+      <h1>Калькулятор <b>шагов фокуса</b></h1>
+    </div>
+    <div class="controls">
+      <button class="theme-switch" id="themeSwitch" role="switch" aria-checked="false" aria-label="Тёмная тема">
+        <span class="ts-track">
+          <span class="ts-ico ts-sun" aria-hidden="true">☀</span>
+          <span class="ts-ico ts-moon" aria-hidden="true">☾</span>
+          <span class="ts-knob"></span>
+        </span>
+      </button>
+      <div class="seg" role="group" aria-label="Единицы дистанции">
+        <button id="u-m"  aria-pressed="true">метры</button>
+        <button id="u-ft" aria-pressed="false">футы</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="inputs-card">
+      <p class="panel-label">Параметры объектива</p>
+
+      <div class="field-row">
+        <label for="minMark">Мин. метка фокуса <span class="hint">(ближний предел)</span></label>
+        <div class="num">
+          <input id="minMark" type="number" inputmode="decimal" step="0.01" min="0" value="0.45">
+          <span class="unit" data-unit>m</span>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <label for="maxMark">Макс. метка до ∞ <span class="hint">(дальний предел)</span></label>
+        <div class="num">
+          <input id="maxMark" type="number" inputmode="decimal" step="0.5" min="0" value="25">
+          <span class="unit" data-unit>m</span>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="steps-head">
+          <label for="steps" style="margin:0">Кол-во шагов <span class="hint">(1–20)</span></label>
+          <span class="steps-val" id="stepsVal">20</span>
+        </div>
+        <input id="steps" type="range" min="1" max="20" step="1" value="20">
+        <div class="ticks-mini"><span>1</span><span>10</span><span>20</span></div>
+      </div>
+    </section>
+
+    <section class="dial-card">
+      <p class="panel-label">Шкала на барабане</p>
+      <div class="dial-wrap">
+        <svg class="dial" viewBox="0 0 420 360" id="dial" aria-hidden="true"></svg>
+        <div class="readout" id="readout">
+          <div class="r-step" id="rStep">шаг 01</div>
+          <div class="r-dist" id="rDist">—</div>
+          <div class="r-pct"  id="rPct"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="table-card">
+      <p class="panel-label">Таблица шагов</p>
+      <table>
+        <thead>
+          <tr>
+            <th class="idx">№</th>
+            <th>Метка</th>
+            <th class="num-col">Процент хода</th>
+            <th class="num-col">Дистанция</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    <span>Распределение шагов по усреднённой кривой реальных киношных объективов</span>
+    <span class="mono">Lens focus step estimator · v1.0</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const CURVE = [0.0008256881049,0.002171712631,0.003842455916,0.005760286066,
+    0.008103662495,0.01110092788,0.01492031495,0.02017046683,0.02694534565,
+    0.03569103191,0.04805172328,0.06617738235,0.09400483727,0.1374380069,
+    0.2138999471,0.3402345236,0.6160793542,1.040707754];
+
+  const $ = id => document.getElementById(id);
+  const els = {
+    min:$('minMark'), max:$('maxMark'), steps:$('steps'), stepsVal:$('stepsVal'),
+    rows:$('rows'), dial:$('dial'),
+    rStep:$('rStep'), rDist:$('rDist'), rPct:$('rPct'),
+    uM:$('u-m'), uFt:$('u-ft'), theme:$('themeSwitch'),
+  };
+  let unit = 'm';
+  let active = null;
+
+  /* ── theme ── */
+  function applyTheme(dark){
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    els.theme.setAttribute('aria-checked', String(dark));
+    els.theme.setAttribute('aria-label', dark ? 'Светлая тема' : 'Тёмная тема');
+  }
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  applyTheme(prefersDark);
+  els.theme.addEventListener('click', () => {
+    applyTheme(els.theme.getAttribute('aria-checked') !== 'true');
+  });
+
+  function pctOf(A, S){
+    if (A > S) return null;
+    if (S === 1 && A === 1) return 'MIN / INF';
+    if (A === 1) return 'MIN';
+    if (A === S) return 'INF';
+    if (S === 2) return null;
+    if (S === 3) return CURVE[17];
+    const pos = 1 + (A - 2) * 17 / (S - 3);
+    const f = Math.floor(pos), c = Math.ceil(pos);
+    return CURVE[f-1] + (CURVE[c-1] - CURVE[f-1]) * (pos - f);
+  }
+
+  const fmtDist = v => v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+  const fmtPct = p => (p * 100).toFixed(p < 0.001 ? 3 : 2) + '%';
+
+  function compute(){
+    const minM = parseFloat(els.min.value);
+    const maxM = parseFloat(els.max.value);
+    const S = parseInt(els.steps.value, 10);
+    const ok = Number.isFinite(minM) && Number.isFinite(maxM) && maxM > minM;
+    const out = [];
+    for (let A = 1; A <= S; A++){
+      const p = pctOf(A, S);
+      let kind, dist = null, pctVal = null;
+      if (p === 'MIN')             kind = 'MIN';
+      else if (p === 'INF')        kind = 'INF';
+      else if (p === 'MIN / INF')  kind = 'MIN / INF';
+      else { kind = 'num'; pctVal = p; dist = ok ? minM + p*(maxM-minM) : null; }
+      out.push({ step:A, kind, pctVal, dist });
+    }
+    return { rows:out, S, ok };
+  }
+
+  function renderTable(model){
+    els.rows.innerHTML = '';
+    model.rows.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.dataset.step = r.step;
+      let mark, pct, dist;
+      if (r.kind === 'num'){
+        mark = `<span style="color:var(--steel)">·</span>`;
+        pct  = fmtPct(r.pctVal);
+        dist = r.dist == null ? '—' : fmtDist(r.dist) + ' <span style="color:var(--red)">'+unit+'</span>';
+      } else {
+        const cls = r.kind === 'MIN' ? 'tag min' : 'tag';
+        mark = `<span class="${cls}">${r.kind}</span>`;
+        pct  = '<span style="color:var(--steel)">—</span>';
+        dist = `<span class="${cls}">${r.kind}</span>`;
+      }
+      tr.innerHTML =
+        `<td class="idx">${String(r.step).padStart(2,'0')}</td>`+
+        `<td>${mark}</td>`+
+        `<td class="num-col" style="color:var(--ink-dim)">${pct}</td>`+
+        `<td class="num-col dist">${dist}</td>`;
+      tr.addEventListener('mouseenter', () => setActive(r.step));
+      tr.addEventListener('mouseleave', () => setActive(null));
+      els.rows.appendChild(tr);
+    });
+  }
+
+  const SVGNS='http://www.w3.org/2000/svg';
+  const cx=210, cy=190, R=128, rTick=104, rLabel=150;
+  const A_START=232, A_SWEEP=284;
+  const pol = (deg,r) => { const a=deg*Math.PI/180; return [cx+r*Math.cos(a), cy-r*Math.sin(a)]; };
+
+  function renderDial(model){
+    const svg = els.dial;
+    svg.innerHTML = '';
+    const S = model.S;
+
+    const [sx,sy] = pol(A_START, R);
+    const [ex,ey] = pol(A_START - A_SWEEP, R);
+    const arc = document.createElementNS(SVGNS,'path');
+    const large = A_SWEEP > 180 ? 1 : 0;
+    arc.setAttribute('d', `M ${sx} ${sy} A ${R} ${R} 0 ${large} 1 ${ex} ${ey}`);
+    arc.setAttribute('class','arc-base');
+    svg.appendChild(arc);
+
+    model.rows.forEach((r,i) => {
+      const t = S === 1 ? 0.5 : i/(S-1);
+      const deg = A_START - t*A_SWEEP;
+      const [x1,y1] = pol(deg, R);
+      const [x2,y2] = pol(deg, rTick);
+      const edge = (r.kind!=='num');
+
+      const line = document.createElementNS(SVGNS,'line');
+      line.setAttribute('x1',x1); line.setAttribute('y1',y1);
+      line.setAttribute('x2',x2); line.setAttribute('y2',y2);
+      line.setAttribute('class','tick'+(r.kind==='MIN'||r.kind==='MIN / INF'?' is-min':'')+(r.kind==='INF'?' is-inf':''));
+      line.dataset.step = r.step;
+      svg.appendChild(line);
+
+      const showLabel = edge || S<=12 || i%2===0 || i===S-1;
+      if (showLabel){
+        const [lx,ly] = pol(deg, rLabel);
+        const txt = document.createElementNS(SVGNS,'text');
+        txt.setAttribute('x',lx); txt.setAttribute('y',ly+3);
+        txt.setAttribute('text-anchor', lx < cx-8 ? 'end' : (lx > cx+8 ? 'start' : 'middle'));
+        let label;
+        if (r.kind==='num') label = r.dist==null ? '·' : fmtDist(r.dist);
+        else if (r.kind==='INF') label='∞';
+        else if (r.kind==='MIN') label='MIN';
+        else label='MIN/∞';
+        txt.textContent = label;
+        txt.setAttribute('class','tick-label'+(edge?' is-edge':''));
+        txt.dataset.step = r.step;
+        svg.appendChild(txt);
+      }
+    });
+
+    const def = model.rows.find(r=>r.kind==='num') || model.rows[0];
+    setActive(active && active<=S ? active : (def?def.step:1), model);
+  }
+
+  let MODEL = null;
+  function setActive(step, model){
+    const m = model || MODEL;
+    active = step;
+    els.dial.querySelectorAll('.tick,.tick-label').forEach(n=>{
+      n.classList.toggle('active', +n.dataset.step === step);
+    });
+    els.rows.querySelectorAll('tr').forEach(tr=>{
+      tr.classList.toggle('active', +tr.dataset.step === step);
+    });
+    const r = m && m.rows.find(x=>x.step===step);
+    if (!r) return;
+    els.rStep.textContent = 'шаг ' + String(r.step).padStart(2,'0');
+    if (r.kind==='num'){
+      els.rDist.innerHTML = (r.dist==null?'—':fmtDist(r.dist)) + ' <span class="r-unit">'+unit+'</span>';
+      els.rPct.textContent = r.dist==null ? 'задайте корректный диапазон' : 'процент хода · ' + fmtPct(r.pctVal);
+    } else {
+      els.rDist.innerHTML = '<b>'+ (r.kind==='INF'?'∞':r.kind) +'</b>';
+      els.rPct.textContent = r.kind==='MIN' ? 'ближняя дистанция фокуса'
+                          : r.kind==='INF' ? 'бесконечность' : 'единственная метка';
+    }
+  }
+
+  function refresh(){
+    els.stepsVal.textContent = els.steps.value;
+    MODEL = compute();
+    renderTable(MODEL);
+    renderDial(MODEL);
+  }
+
+  function setUnit(u){
+    unit = u;
+    els.uM.setAttribute('aria-pressed', u==='m');
+    els.uFt.setAttribute('aria-pressed', u==='ft');
+    document.querySelectorAll('[data-unit]').forEach(n=>n.textContent=u);
+    refresh();
+  }
+  els.uM.addEventListener('click', ()=>setUnit('m'));
+  els.uFt.addEventListener('click', ()=>setUnit('ft'));
+
+  ['input','change'].forEach(ev=>{
+    els.min.addEventListener(ev, refresh);
+    els.max.addEventListener(ev, refresh);
+    els.steps.addEventListener(ev, refresh);
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>
